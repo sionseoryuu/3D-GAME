@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>Kebun Pixel</title>
+<title>Kebun Senja</title>
 <style>
   html,body{margin:0;height:100%;background:#1b1426;overflow:hidden;font-family:ui-monospace,Menlo,Consolas,monospace;color:#ffe9c7;-webkit-user-select:none;user-select:none}
-  canvas{display:block;width:100vw;height:100vh;image-rendering:pixelated;image-rendering:crisp-edges}
+  canvas{display:block;width:100vw;height:100vh;image-rendering:auto}
   #hud{position:fixed;top:10px;left:12px;font-size:16px;text-shadow:0 2px 0 #2b1d3d}
   #mute{position:fixed;top:6px;right:10px;font-size:22px;background:none;border:0;color:#ffe9c7;cursor:pointer}
   #dialog{position:fixed;left:4%;right:4%;bottom:5%;padding:12px 16px;background:#2a1f3df0;border:3px solid #f4b860;font-size:16px;line-height:1.4;display:none}
@@ -27,6 +27,12 @@
   #bar button.sel{border-color:#ffd35a;background:#5a3f6dd0}
   #toast{position:fixed;top:84px;left:50%;transform:translateX(-50%);background:#2a1f3dd0;padding:4px 10px;border-radius:6px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
   body.has-dialog #bar{display:none}
+body{font-family:ui-rounded,"Trebuchet MS",system-ui,sans-serif}
+  #hud{background:#2a1f3d99;padding:6px 10px;border-radius:12px;backdrop-filter:blur(4px)}
+  #en{top:80px;border-radius:6px;overflow:hidden}
+  #toast{top:100px}
+  #dialog{border-radius:16px;background:#2a1f3df2;box-shadow:0 6px 20px #0008}
+  #bar button{border-radius:12px;box-shadow:0 2px 6px #0006}
 </style>
 </head>
 <body>
@@ -42,7 +48,7 @@
 </div>
 <button id="act">A</button>
 <div id="start">
-  <h1>Kebun Pixel</h1>
+  <h1>Kebun Senja</h1>
   <p>Bertani, memancing, menambang, dan berteman dengan warga desa.</p>
   <p>Gerak: panah / WASD &nbsp; Aksi: Spasi / E &nbsp; Alat: 1-6 &nbsp; Bibit: R &nbsp; Suara: M</p>
   <p style="margin-top:18px;color:#ffd35a">▶ Ketuk atau tekan tombol apa saja untuk mulai</p>
@@ -145,17 +151,17 @@ function talk(n) {
 function act() {
   if (lines) { advance(); return; }
   if (!started) return;
-  if (fish.st) { if (fish.st === 2) { inv.ikan++; chime(); toast('Dapat ikan! 🐟'); } else toast('Terlalu cepat!'); fish.st = 0; return; }
+  if (fish.st) { if (fish.st === 2) { inv.ikan++; chime(); burst(fish.x + .5, fish.y + .5, '#bfeaff', 12); toast('Dapat ikan! 🐟'); } else toast('Terlalu cepat!'); fish.st = 0; return; }
   const tx = gx + fx, ty = gy + fy;
   if (ty < 0 || ty >= HM || tx < 0 || tx >= W) return;
   const c = M[ty][tx], n = npcs.find(o => o.x === tx && o.y === ty), s = soil[tx + ',' + ty];
   if (n) { talk(n); return; }
   if (c === 'H') { sleep(false); return; }
-  if (s && s.planted && s.age >= CROPS[s.type].d) { harvest[s.type]++; s.planted = false; chime(); toast('Panen ' + CROPS[s.type].n + '! 🌾'); return; }
-  if (sel === 0 && s && !s.tilled) { if (use(2)) { s.tilled = true; blip(); } }
-  else if (sel === 1 && s && s.planted && !s.watered) { if (use(1)) { s.watered = true; blip(); } }
-  else if (sel === 2 && c === '#') { if (use(3)) { M[ty][tx] = '.'; inv.kayu += 2; blip(); toast('+2 kayu 🪵'); } }
-  else if (sel === 3 && (c === 'r' || c === 'o')) { if (use(3)) { M[ty][tx] = '.'; if (c === 'o') { inv.bijih++; toast('+1 bijih 💎'); } else { inv.batu++; toast('+1 batu 🪨'); } blip(); } }
+  if (s && s.planted && s.age >= CROPS[s.type].d) { harvest[s.type]++; s.planted = false; chime(); burst(tx + .5, ty + .5, '#ffd35a', 14); toast('Panen ' + CROPS[s.type].n + '! 🌾'); return; }
+  if (sel === 0 && s && !s.tilled) { if (use(2)) { s.tilled = true; blip(); burst(tx + .5, ty + .6, '#8a6a40'); } }
+  else if (sel === 1 && s && s.planted && !s.watered) { if (use(1)) { s.watered = true; blip(); burst(tx + .5, ty + .6, '#7ec8ff', 12); } }
+  else if (sel === 2 && c === '#') { if (use(3)) { M[ty][tx] = '.'; inv.kayu += 2; blip(); burst(tx + .5, ty + .4, '#4f9a4a', 14); toast('+2 kayu 🪵'); } }
+  else if (sel === 3 && (c === 'r' || c === 'o')) { if (use(3)) { M[ty][tx] = '.'; burst(tx + .5, ty + .6, '#b4b4c0', 10); if (c === 'o') { inv.bijih++; toast('+1 bijih 💎'); } else { inv.batu++; toast('+1 batu 🪨'); } blip(); } }
   else if (sel === 4 && c === '~') { if (use(2)) { fish = { st: 1, t: 1 + Math.random() * 2.5, x: tx, y: ty }; toast('Menunggu ikan...'); } }
   else if (sel === 5 && s && s.tilled && !s.planted) {
     const cr = CROPS[seedSel];
@@ -177,163 +183,137 @@ function updateHud() {
   enI.style.width = Math.max(0, en / EMAX * 100) + '%';
 }
 
-/* ============ RENDER ============ */
+/* ============ RENDER (halus, bukan pixel) ============ */
 const cv = document.createElement('canvas'); document.body.appendChild(cv);
-const ctx = cv.getContext('2d'); let VW = 320;
-function resize() { VW = Math.round(VH * innerWidth / innerHeight); cv.width = VW; cv.height = VH; ctx.imageSmoothingEnabled = false; }
+const ctx = cv.getContext('2d'), lc = document.createElement('canvas'), lx = lc.getContext('2d');
+let CW = 1, CH = 1, S = 48, cx = px + .5, cy = py + .5, parts = [];
+function resize() { const d = Math.min(2, devicePixelRatio || 1); CW = cv.width = lc.width = Math.round(innerWidth * d); CH = cv.height = lc.height = Math.round(innerHeight * d); S = Math.round(CW < CH ? CW / 8 : CH / 9); }
 addEventListener('resize', resize); resize();
-const F = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
-const hash = (x, y) => ((x * 73856093) ^ (y * 19349663)) >>> 0;
-function sprite(x, y, body, hat, front) {
-  F('#0003', x + 3, y + 13, 10, 3); F(body, x + 4, y + 7, 8, 6); F('#ffd7a8', x + 4, y + 2, 8, 6); F(hat, x + 3, y, 10, 3);
-  if (front) { F('#3b2a20', x + 5, y + 5, 2, 2); F('#3b2a20', x + 9, y + 5, 2, 2); }
+const TAU = Math.PI * 2, hash = (x, y) => ((x * 73856093) ^ (y * 19349663)) >>> 0, hsl = (h, s, l, a = 1) => `hsla(${h},${s}%,${l}%,${a})`;
+const GRH = [[98, 42, 50], [108, 48, 42], [44, 48, 50], [200, 22, 93]], CAN = [[132, 42, 34], [138, 48, 30], [20, 72, 48], [200, 18, 94]];
+const circ = (x, y, r, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); };
+const ell = (x, y, rx, ry, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, TAU); ctx.fill(); };
+const rr = (x, y, w, h, r, col) => { ctx.fillStyle = col; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); ctx.fill(); };
+const poly = (pts, col) => { ctx.fillStyle = col; ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.fill(); };
+const shadow = (x, y, rx, ry) => ell(x, y, rx, ry, 'rgba(0,0,0,.22)');
+const wat = (x, y) => M[y] && M[y][x] === '~';
+function burst(x, y, col, n = 8) { for (let i = 0; i < n; i++) parts.push({ x, y, vx: (Math.random() - .5) * 3, vy: -Math.random() * 3, l: .7, col, r: .04 + Math.random() * .05, g: 7 }); }
+
+function crop(x, y, s, tm) {
+  const cr = CROPS[s.type], ripe = s.age >= cr.d, sw = Math.sin(tm * 2 + x) * .02, k = ripe ? 1 : .3 + .56 * s.age / cr.d;
+  shadow(x + .5, y + .85, .22, .07);
+  ctx.strokeStyle = '#4f9a3a'; ctx.lineWidth = .06; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x + .5, y + .85); ctx.lineTo(x + .5 + sw, y + .85 - .5 * k); ctx.stroke();
+  ell(x + .36 + sw, y + .7 - .3 * k, .14 * k + .03, .07 * k + .02, '#5fbf4a'); ell(x + .64 + sw, y + .62 - .3 * k, .14 * k + .03, .07 * k + .02, '#6fcf55');
+  if (ripe) { circ(x + .5, y + .6, .2, cr.col); circ(x + .43, y + .53, .06, 'rgba(255,255,255,.45)'); }
 }
-function draw(now) {
-  const camX = Math.max(0, Math.min(W * T - VW, Math.round(px * T + 8 - VW / 2))), camY = Math.max(0, Math.min(HM * T - VH, Math.round(py * T + 8 - VH / 2)));
-  F('#1b1426', 0, 0, VW, VH);
-  const x0 = Math.floor(camX / T), x1 = Math.min(W - 1, Math.ceil((camX + VW) / T)), y0 = Math.floor(camY / T), y1 = Math.min(HM - 1, Math.ceil((camY + VH) / T));
+function tree(x, y, tm) {
+  const sw = Math.sin(tm * 1.3 + x * 2.1 + y) * .03, c = CAN[ses];
+  shadow(x + .55, y + .95, .5, .13); rr(x + .42, y + .4, .17, .6, .04, '#6b4326');
+  [[.5, .28, .44], [.22, .52, .3], [.78, .52, .3]].forEach(([a, b, r]) => circ(x + a + sw, y + b, r, hsl(c[0], c[1], c[2])));
+  [[.42, .2, .26], [.2, .45, .15], [.7, .42, .17]].forEach(([a, b, r]) => circ(x + a + sw, y + b, r, hsl(c[0], c[1] + 5, c[2] + 9, .75)));
+}
+function rock(x, y, ore, tm) {
+  shadow(x + .5, y + .88, .4, .1);
+  poly([[x + .12, y + .85], [x + .08, y + .5], [x + .3, y + .22], [x + .65, y + .2], [x + .9, y + .48], [x + .88, y + .85]], '#7d7d88');
+  poly([[x + .3, y + .22], [x + .65, y + .2], [x + .6, y + .4], [x + .25, y + .45]], '#a4a4b0');
+  if (ore) for (let i = 0; i < 3; i++) circ(x + .3 + i * .22, y + .6 + (i % 2) * .1, .06, `rgba(255,211,90,${.6 + .4 * Math.sin(tm * 3 + i * 2)})`);
+}
+function house() {
+  const night = t > 1000;
+  shadow(4.5, 5.0, 1.7, .2);
+  rr(3.1, 3.95, 2.8, 1.05, .05, '#e8c9a0'); ctx.fillStyle = 'rgba(120,80,50,.18)';
+  for (let i = 0; i < 5; i++) ctx.fillRect(3.1, 4.05 + i * .2, 2.8, .03);
+  poly([[2.8, 4.1], [3.45, 2.95], [5.55, 2.95], [6.2, 4.1]], '#b8472f'); poly([[2.8, 4.1], [3.45, 2.95], [3.7, 2.95], [3.1, 4.1]], '#d65a3c');
+  ctx.fillStyle = 'rgba(0,0,0,.14)'; for (let i = 0; i < 4; i++) ctx.fillRect(3.1 + i * .02, 3.2 + i * .22, 2.8 - i * .04, .04);
+  rr(5.0, 2.55, .3, .6, .03, '#8a5a40'); rr(4.2, 4.3, .6, .7, .06, '#6b4326'); circ(4.7, 4.68, .03, '#ffd35a');
+  [[3.35, 4.25], [5.15, 4.25]].forEach(([x, y]) => { rr(x, y, .5, .4, .04, night ? '#ffe08a' : '#9fd0f0'); ctx.fillStyle = '#6b4326'; ctx.fillRect(x + .24, y, .03, .4); ctx.fillRect(x, y + .19, .5, .03); });
+}
+function person(x, y, body, hat, front, moving, tm, dx) {
+  const ph = moving ? tm * 14 : tm * 2, bob = moving ? Math.abs(Math.sin(ph)) * .06 : Math.sin(ph) * .01, mx = x + .5, by = y + .95, l = moving ? Math.sin(ph) * .08 : 0;
+  shadow(mx, by, .28, .09);
+  ctx.fillStyle = '#3a3050'; ctx.fillRect(mx - .17, by - .22, .13, .2 + Math.max(0, l)); ctx.fillRect(mx + .04, by - .22, .13, .2 + Math.max(0, -l));
+  rr(mx - .2, by - .55 - bob, .4, .38, .1, body); rr(mx - .27, by - .5 - bob + l * .6, .09, .26, .04, body); rr(mx + .18, by - .5 - bob - l * .6, .09, .26, .04, body);
+  circ(mx, by - .68 - bob, .19, '#f6d0a8');
+  ctx.fillStyle = hat; ctx.beginPath(); ctx.arc(mx, by - .72 - bob, .2, Math.PI, 0); ctx.fill(); ctx.fillRect(mx - .27, by - .73 - bob, .54, .05);
+  if (front) { circ(mx - .07 + dx * .03, by - .66 - bob, .025, '#2b1d1d'); circ(mx + .07 + dx * .03, by - .66 - bob, .025, '#2b1d1d'); }
+}
+
+function draw(now, dt) {
+  const tm = now / 1000, vw = CW / S, vh = CH / S, dark = Math.min(1, Math.max(0, (t - 1020) / 240)), g = GRH[ses];
+  cx += (Math.max(vw / 2, Math.min(W - vw / 2, px + .5)) - cx) * Math.min(1, dt * 6);
+  cy += (Math.max(vh / 2, Math.min(HM - vh / 2, py + .5)) - cy) * Math.min(1, dt * 6);
+  const ox = Math.round(cx * S - CW / 2), oy = Math.round(cy * S - CH / 2);
+  ctx.setTransform(S, 0, 0, S, -ox, -oy); ctx.globalCompositeOperation = 'source-over';
+  const x0 = Math.max(0, Math.floor(ox / S)), x1 = Math.min(W - 1, Math.ceil((ox + CW) / S)), y0 = Math.max(0, Math.floor(oy / S)), y1 = Math.min(HM - 1, Math.ceil((oy + CH) / S));
+  ctx.fillStyle = '#1b1426'; ctx.fillRect(ox / S - 1, oy / S - 1, vw + 2, vh + 2);
+  const items = [];
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-    const c = M[y][x], sx = x * T - camX, sy = y * T - camY, h = hash(x, y), s = soil[x + ',' + y];
-    F(c === '~' ? '#4d9fd6' : s ? (s.tilled ? (s.watered ? '#4a3320' : '#6b4a2a') : '#a07a48') : (x + y) % 2 ? GR[ses] : GR2[ses], sx, sy, T, T);
-    if (c === '.' && h % 6 === 0) F(GR2[ses], sx + h % 11 + 2, sy + h % 7 + 3, 2, 2);
-    if (c === '~' && (h + Math.floor(now / 600)) % 4 === 0) F('#9fd8f0', sx + 4, sy + 7, 6, 1);
-    if (c === '#') { F('#7a4b2a', sx + 6, sy + 8, 4, 8); F(LEAF[ses], sx + 1, sy, 14, 11); F('#0002', sx + 3, sy + 6, 10, 4); }
-    if (c === 'H') { if (M[y - 1][x] !== 'H') { F('#6e4a30', sx, sy, T, T); F('#c4533a', sx, sy, T, 12); } else { F('#e8c9a0', sx, sy, T, T); if (x === 4) F('#7a4b2a', sx + 4, sy + 4, 8, 12); else F('#8fc8e8', sx + 5, sy + 4, 6, 5); } }
-    if (c === 'r' || c === 'o') { F('#8a8a92', sx + 2, sy + 4, 12, 10); F('#aaaab4', sx + 3, sy + 5, 5, 3); if (c === 'o') { F('#ffd35a', sx + 5, sy + 8, 2, 2); F('#ffd35a', sx + 9, sy + 10, 2, 2); } }
-    if (s && s.planted) {
-      const cr = CROPS[s.type];
-      if (s.age >= cr.d) { F(cr.col, sx + 4, sy + 4, 8, 8); F('#fff6', sx + 5, sy + 5, 2, 2); }
-      else { const hh = 3 + s.age * 3; F('#5fbf4a', sx + 7, sy + 13 - hh, 2, hh); F('#5fbf4a', sx + 4, sy + 13 - hh, 3, 2); }
+    const c = M[y][x], h = hash(x, y), s = soil[x + ',' + y];
+    if (c === '~') {
+      ctx.fillStyle = hsl(200, 62, 50 + Math.sin(tm * 1.2 + x * .8 + y * .6) * 3); ctx.fillRect(x, y, 1.02, 1.02);
+      const k = (tm * .5 + h % 9) % 1; ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = .03; ctx.beginPath();
+      ctx.moveTo(x + .2, y + .3 + k * .4); ctx.quadraticCurveTo(x + .5, y + .2 + k * .4, x + .8, y + .3 + k * .4); ctx.stroke();
+      ctx.fillStyle = `rgba(255,255,255,${.25 + .1 * Math.sin(tm * 2 + x)})`;
+      if (!wat(x, y - 1)) ctx.fillRect(x, y, 1, .1); if (!wat(x, y + 1)) ctx.fillRect(x, y + .9, 1, .1);
+      if (!wat(x - 1, y)) ctx.fillRect(x, y, .1, 1); if (!wat(x + 1, y)) ctx.fillRect(x + .9, y, .1, 1);
+      continue;
     }
+    ctx.fillStyle = hsl(g[0] + h % 7 - 3, g[1], g[2] + h % 5 - 2 + ((x + y) % 2 ? 1.5 : 0)); ctx.fillRect(x, y, 1.02, 1.02);
+    if (s) {
+      ctx.fillStyle = !s.tilled ? '#a47c4c' : s.watered ? '#4a3320' : '#6e4c2c'; ctx.fillRect(x, y, 1.02, 1.02);
+      if (s.tilled) { ctx.fillStyle = s.watered ? 'rgba(255,255,255,.06)' : 'rgba(255,220,160,.12)'; for (let i = 0; i < 3; i++) ctx.fillRect(x + .08, y + .15 + i * .3, .84, .08); }
+      else { ctx.fillStyle = 'rgba(0,0,0,.1)'; for (let i = 0; i < 4; i++) ctx.fillRect(x + (h >> i) % 80 / 100 + .05, y + (h >> (i + 2)) % 80 / 100 + .05, .07, .05); }
+      if (s.planted) crop(x, y, s, tm);
+    } else if (c === '.') {
+      const sw = Math.sin(tm * 1.8 + x * .7 + y) * .05; ctx.strokeStyle = hsl(g[0], g[1] + 5, g[2] - 10); ctx.lineWidth = .035; ctx.beginPath();
+      for (let i = 0; i < 3; i++) { const bx = x + (h >> (i * 3)) % 90 / 100 + .05, by = y + (h >> (i * 3 + 1)) % 80 / 100 + .15; ctx.moveTo(bx, by); ctx.lineTo(bx + sw, by - .16); }
+      ctx.stroke();
+      if (h % 13 === 0 && ses < 2) circ(x + .5, y + .5, .05, ses ? '#ffd35a' : '#ffb6d0');
+    }
+    if (c === '#') items.push({ y: y + 1, f: () => tree(x, y, tm) });
+    if (c === 'r' || c === 'o') items.push({ y: y + 1, f: () => rock(x, y, c === 'o', tm) });
   }
-  npcs.forEach(n => sprite(n.x * T - camX, n.y * T - camY - 2, n.body, n.hat, true));
-  sprite(px * T - camX, py * T - camY - 2, '#e8744f', '#f2d070', fy >= 0);
+  items.push({ y: 5, f: house });
+  npcs.forEach(n => items.push({ y: n.y + 1, f: () => person(n.x, n.y, n.body, n.hat, true, false, tm, 0) }));
+  items.push({ y: py + 1, f: () => person(px, py, '#e8744f', '#f0c860', fy >= 0, !!mv, tm, fx) });
+  items.sort((a, b) => a.y - b.y).forEach(o => o.f());
   if (fish.st) {
-    F('#e33', fish.x * T - camX + 6, fish.y * T - camY + 6, 4, 4);
-    if (fish.st === 2) { ctx.fillStyle = '#fff'; ctx.font = 'bold 14px monospace'; ctx.fillText('!', px * T - camX + 6, py * T - camY - 6); }
+    const bx = fish.x + .5, by = fish.y + .5 + Math.sin(tm * 3) * .02;
+    ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = .02; ctx.beginPath(); ctx.moveTo(px + .7, py + .3); ctx.quadraticCurveTo((px + bx) / 2, Math.min(py, by) - .5, bx, by); ctx.stroke();
+    circ(bx, by, .07, '#e33'); circ(bx, by - .04, .04, '#fff');
+    ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.beginPath(); ctx.arc(bx, by, .15 + (tm * .6 % 1) * .25, 0, TAU); ctx.stroke();
+    if (fish.st === 2) { circ(px + .5, py - .35, .17, '#fff'); rr(px + .47, py - .5, .06, .17, .02, '#e33'); circ(px + .5, py - .27, .035, '#e33'); }
   }
-  const d = Math.min(1, Math.max(0, (t - 1020) / 240));
-  if (d > 0) F(`rgba(25,20,70,${d * 0.5})`, 0, 0, VW, VH);
-}
-
-/* ============ INPUT ============ */
-const KEYS = { ArrowUp:[0,-1], w:[0,-1], ArrowDown:[0,1], s:[0,1], ArrowLeft:[-1,0], a:[-1,0], ArrowRight:[1,0], d:[1,0] };
-addEventListener('keydown', e => {
-  if (!started) { begin(); return; }
-  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  if (KEYS[k]) { held = { x: KEYS[k][0], z: KEYS[k][1] }; e.preventDefault(); }
-  else if (k === ' ' || k === 'e' || k === 'Enter') { act(); e.preventDefault(); }
-  else if (k === 'm') toggleMute();
-});
-addEventListener('keyup', e => {
-  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  if (KEYS[k] && held && held.x === KEYS[k][0] && held.z === KEYS[k][1]) held = null;
-});
-document.querySelectorAll('#pad button').forEach(b => {
-  const set = e => { e.preventDefault(); held = { x: +b.dataset.dx, z: +b.dataset.dz }; };
-  const clear = () => { held = null; };
-  b.addEventListener('pointerdown', set);
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => b.addEventListener(ev, clear));
-});
-document.getElementById('act').addEventListener('pointerdown', e => { e.preventDefault(); act(); });
-dlg.addEventListener('pointerdown', advance);
-
-/* ============ AUDIO: musik hangat prosedural ============ */
-let actx = null, master = null, muted = false, timer = null;
-try { muted = localStorage.getItem(TITLE_KEY) === '1'; } catch (e) {}
-const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
-const BPM = 72, beat = 60 / BPM;
-// [bass, [triad]] : C - Am - F - G (I vi IV V)
-const CHORDS = [[48, [60, 64, 67, 71]], [45, [57, 60, 64, 67]], [41, [57, 60, 64, 65]], [43, [55, 59, 62, 64]]];
-const PENT = [72, 74, 76, 79, 81, 84];
-const ARP = [0, 1, 2, 3, 2, 1, 2, 1];
-let nextT = 0, step = 0;
-
-function impulse(ctx, sec, decay) {
-  const n = Math.floor(ctx.sampleRate * sec), buf = ctx.createBuffer(2, n, ctx.sampleRate);
-  for (let c = 0; c < 2; c++) {
-    const d = buf.getChannelData(c);
-    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay);
+  // partikel: musim + kunang-kunang + efek aksi
+  const amb = ['#ffc6dc', null, '#e8803a', '#ffffff'][ses];
+  if (started) {
+    if (amb && Math.random() < 5 * dt) parts.push({ x: cx + (Math.random() - .5) * (vw + 2), y: cy - vh / 2 - 1, vx: .3 + Math.random() * .4, vy: .7 + Math.random() * .5, l: 9, col: amb, r: .05, g: 0 });
+    if (dark > .4 && Math.random() < 2 * dt) parts.push({ x: cx + (Math.random() - .5) * vw, y: cy + (Math.random() - .5) * vh, vx: (Math.random() - .5) * .4, vy: (Math.random() - .5) * .4, l: 4, col: '#d8ff7a', r: .05, g: 0, ff: 1 });
   }
-  return buf;
-}
-function setupAudio() {
-  const AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC) return;
-  actx = new AC();
-  master = actx.createGain(); master.gain.value = muted ? 0 : 0.45;
-  const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
-  const rev = actx.createConvolver(); rev.buffer = impulse(actx, 2.5, 2.2);
-  const wet = actx.createGain(); wet.gain.value = 0.35;
-  master.connect(lp); lp.connect(actx.destination);
-  lp.connect(rev); rev.connect(wet); wet.connect(actx.destination);
-  ocean();
-  nextT = actx.currentTime + 0.1;
-  timer = setInterval(schedule, 100);
-}
-function ocean() { // deburan ombak lembut
-  const n = actx.sampleRate * 2, b = actx.createBuffer(1, n, actx.sampleRate), d = b.getChannelData(0);
-  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
-  const src = actx.createBufferSource(); src.buffer = b; src.loop = true;
-  const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 500;
-  const g = actx.createGain(); g.gain.value = 0.025;
-  const lfo = actx.createOscillator(), lg = actx.createGain(); lfo.frequency.value = 0.12; lg.gain.value = 0.02;
-  lfo.connect(lg); lg.connect(g.gain);
-  src.connect(f); f.connect(g); g.connect(master); src.start(); lfo.start();
-}
-function note(midi, t, dur, type, vol, attack) {
-  const o = actx.createOscillator(), g = actx.createGain();
-  o.type = type; o.frequency.value = mtof(midi);
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.linearRampToValueAtTime(vol, t + (attack || 0.02));
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g); g.connect(master);
-  o.start(t); o.stop(t + dur + 0.05);
-}
-function schedule() {
-  if (!actx || document.hidden) { if (actx) nextT = Math.max(nextT, actx.currentTime + 0.1); return; }
-  while (nextT < actx.currentTime + 0.3) {
-    const bar = Math.floor(step / 8) % CHORDS.length, s = step % 8;
-    const [bass, tri] = CHORDS[bar];
-    const t = nextT + (Math.random() - 0.5) * 0.02; // sedikit "manusiawi"
-    if (s === 0) {
-      tri.forEach(m => note(m, t, beat * 4, 'triangle', 0.05, 0.4));
-      note(bass, t, beat * 3.5, 'sine', 0.12, 0.05);
-    }
-    note(tri[ARP[s]] + 12, t, beat * 1.5, 'sine', 0.06 + Math.random() * 0.02, 0.01);
-    if (s % 4 === 2 && Math.random() < 0.6)
-      note(PENT[Math.floor(Math.random() * PENT.length)], t, beat * 2, 'triangle', 0.045, 0.05);
-    nextT += beat / 2; step++;
+  if (parts.length > 260) parts.splice(0, parts.length - 260);
+  parts = parts.filter(p => (p.l -= dt) > 0);
+  parts.forEach(p => {
+    p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.l > 1 && !p.g) p.x += Math.sin(tm * 2 + p.y * 3) * .004;
+    ctx.globalAlpha = Math.min(1, p.l) * (p.ff ? .5 + .5 * Math.sin(tm * 6 + p.x * 5) : 1);
+    circ(p.x, p.y, p.r, p.col); if (p.ff) circ(p.x, p.y, p.r * 2.5, 'rgba(216,255,122,.25)');
+  });
+  ctx.globalAlpha = 1;
+  // cahaya: senja jingga, malam gelap dengan lampu hangat
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const lights = [[(px + .5) * S - ox, (py + .5) * S - oy, 2.6 * S], [4.5 * S - ox, 4.8 * S - oy, 2.2 * S]];
+  if (t > 960) { const k = Math.min(1, (t - 960) / 120) * (1 - dark * .6); ctx.fillStyle = `rgba(255,140,60,${.16 * k})`; ctx.fillRect(0, 0, CW, CH); }
+  if (dark > .01) {
+    lx.globalCompositeOperation = 'source-over'; lx.clearRect(0, 0, CW, CH); lx.fillStyle = `rgba(14,14,58,${dark * .66})`; lx.fillRect(0, 0, CW, CH);
+    lx.globalCompositeOperation = 'destination-out';
+    lights.forEach(([x, y, r]) => { const gr = lx.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(0,0,0,.95)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); lx.fillStyle = gr; lx.fillRect(x - r, y - r, r * 2, r * 2); });
+    ctx.drawImage(lc, 0, 0); ctx.globalCompositeOperation = 'lighter';
+    lights.forEach(([x, y, r]) => { const gr = ctx.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(255,190,100,${.22 * dark})`); gr.addColorStop(1, 'rgba(255,190,100,0)'); ctx.fillStyle = gr; ctx.fillRect(x - r, y - r, r * 2, r * 2); });
+    ctx.globalCompositeOperation = 'source-over';
   }
+  const vg = ctx.createRadialGradient(CW / 2, CH / 2, Math.min(CW, CH) * .35, CW / 2, CH / 2, Math.max(CW, CH) * .75);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(20,10,30,.35)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, CW, CH);
 }
-function sfx(notes, type, vol) {
-  if (!actx || muted) return;
-  const t0 = actx.currentTime;
-  notes.forEach((m, i) => note(m, t0 + i * 0.12, 0.25, type || 'sine', vol || 0.08, 0.01));
-}
-const chime = () => sfx([76, 83], 'sine', 0.09);
-const fanfare = () => sfx([72, 76, 79, 84, 88], 'triangle', 0.08);
-const blip = () => sfx([PENT[Math.floor(Math.random() * PENT.length)] - 12], 'triangle', 0.04);
-
-function toggleMute() {
-  muted = !muted;
-  try { localStorage.setItem(TITLE_KEY, muted ? '1' : '0'); } catch (e) {}
-  if (master) master.gain.setTargetAtTime(muted ? 0 : 0.45, actx.currentTime, 0.1);
-  muteBtn.textContent = muted ? '🔇' : '🔊';
-}
-const muteBtn = document.getElementById('mute');
-muteBtn.textContent = muted ? '🔇' : '🔊';
-muteBtn.addEventListener('click', e => { e.stopPropagation(); toggleMute(); });
-
-/* ============ START ============ */
-const startEl = document.getElementById('start');
-function begin() {
-  if (started) return;
-  started = true; startEl.style.display = 'none';
-  setupAudio();
-  if (actx && actx.state === 'suspended') actx.resume();
-}
-startEl.addEventListener('pointerdown', begin);
 
 /* ============ LOOP ============ */
 let last = performance.now();
@@ -341,7 +321,7 @@ function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (started && !intro) {
     intro = true;
-    say(['Selamat datang di Kebun Pixel! 🌱', 'Pilih alat di kanan (1-6). A / Spasi = pakai alat ke arah depan.', 'Cangkul → tanam bibit → siram tiap hari → panen. Tidur di rumah untuk ganti hari.', 'Mancing di kolam, menambang di batu sebelah kanan, dan berteman dengan warga ♥']);
+    say(['Selamat datang di Kebun Senja! 🌱', 'Pilih alat di kanan (1-6). A / Spasi = pakai alat ke arah depan.', 'Cangkul → tanam bibit → siram tiap hari → panen. Tidur di rumah untuk ganti hari.', 'Mancing di kolam, menambang di batu sebelah kanan, dan berteman dengan warga ♥']);
   }
   if (started && !lines) { t += dt * 4.5; if (t >= 1440) sleep(true); }
   if (fish.st === 1) { fish.t -= dt; if (fish.t <= 0) { fish.st = 2; fish.t = 0.9; blip(); } }
@@ -351,7 +331,7 @@ function loop(now) {
     px = mv.fx + (mv.tx - mv.fx) * k; py = mv.fy + (mv.ty - mv.fy) * k;
     if (k >= 1) mv = null;
   } else if (held && !lines && started) tryMove(held.x, held.z);
-  updateHud(); draw(now); requestAnimationFrame(loop);
+  updateHud(); draw(now, dt); requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 </script>
@@ -496,10 +476,10 @@ function act() {
   if (n) { talk(n); return; }
   const s = soil[tx + ',' + tz];
   if (!s) { blip(); return; }
-  if (!s.tilled) { s.tilled = true; blip(); }
+  if (!s.tilled) { s.tilled = true; blip(); burst(tx + .5, ty + .6, '#8a6a40'); }
   else if (!s.planted) { if (seeds < 1) { say(['Bibit habis. Beli di Bu Sari (5 koin).']); return; } seeds--; s.planted = true; s.age = 0; blip(); }
   else if (s.age >= 3) { s.planted = false; crops++; chime(); }
-  else if (!s.watered) { s.watered = true; blip(); }
+  else if (!s.watered) { s.watered = true; blip(); burst(tx + .5, ty + .6, '#7ec8ff', 12); }
   else return;
   paint(s);
 }
@@ -636,7 +616,7 @@ function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (started && !intro) {
     intro = true;
-    say(['Selamat datang di Kebun Pixel! 🌱', 'Cangkul tanah, tanam bibit labu, siram tiap hari, lalu panen.', 'Tombol A / Spasi = beraksi pada petak di depanmu.', 'Jual panen ke Bu Sari (merah muda), tidur di rumah. Target: 300 koin untuk Festival Panen!']);
+    say(['Selamat datang di Kebun Senja! 🌱', 'Cangkul tanah, tanam bibit labu, siram tiap hari, lalu panen.', 'Tombol A / Spasi = beraksi pada petak di depanmu.', 'Jual panen ke Bu Sari (merah muda), tidur di rumah. Target: 300 koin untuk Festival Panen!']);
   }
   if (started && !lines) { t += dt * 4.5; if (t >= 1440) sleep(true); }
   if (moving) {
