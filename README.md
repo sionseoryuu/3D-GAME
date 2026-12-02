@@ -1,24 +1,17 @@
-# Pulau Pixel
+# Kebun Pixel
 
-Petualangan 3D pixel di pulau tropis. Bantu Pak Layar mengumpulkan 5 kerang emas dan menyalakan kembali mercusuar, diiringi musik senja yang hangat dan deburan ombak.
+Game bertani 3D pixel yang santai dan hangat. Cangkul tanah, tanam bibit labu, siram setiap hari, panen, jual ke Bu Sari, lalu tidur di rumah. Kumpulkan 300 koin untuk Festival Panen.
 
 ## Kontrol
-- Gerak: panah / WASD (atau D-pad di layar HP)
-- Bicara / lanjut: Spasi, E, Enter, atau ketuk kotak dialog
-- Suara: M (atau tombol speaker)
+- Gerak: panah / WASD (atau D-pad di HP)
+- Aksi (cangkul, tanam, siram, panen, bicara, tidur): Spasi / E / Enter atau tombol A
+- Suara: M
 
 ## Main online
 https://USERNAME.github.io/NAMA-REPO/
-
-## Jalankan lokal
-```
-cd site
-python -m http.server 8000
-```
-Buka http://localhost:8000
 
 ## Deploy
 Settings > Pages > Source: GitHub Actions, lalu push ke `main`.
 
 ## Kredit
-Kode, grafis (dari kotak), dan musik (dibuat di browser) orisinal. Dibangun dengan [Three.js](https://threejs.org).
+Kode, grafis, dan musik orisinal. Dibangun dengan [Three.js](https://threejs.org).
