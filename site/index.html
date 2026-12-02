@@ -19,12 +19,21 @@
   #pad .u{left:51px;top:0}#pad .d{left:51px;top:102px}#pad .l{left:0;top:51px}#pad .r{left:102px;top:51px}
   body.has-dialog #pad{display:none}
   @media (hover:hover) and (pointer:fine){#pad,#act{display:none}}
+#hud{white-space:pre-line}
+  #en{position:fixed;top:64px;left:12px;width:100px;height:8px;background:#0006;border:1px solid #f4b860}
+  #en i{display:block;height:100%;width:100%;background:#7be36a}
+  #bar{position:fixed;right:8px;top:44px;display:flex;flex-direction:column;gap:4px}
+  #bar button{width:36px;height:36px;border-radius:8px;border:2px solid #7a5a3a;background:#2a1f3dc0;font-size:18px;padding:0;touch-action:none}
+  #bar button.sel{border-color:#ffd35a;background:#5a3f6dd0}
+  #toast{position:fixed;top:84px;left:50%;transform:translateX(-50%);background:#2a1f3dd0;padding:4px 10px;border-radius:6px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+  body.has-dialog #bar{display:none}
 </style>
 </head>
 <body>
 <div id="hud">Memuat…</div>
 <button id="mute" aria-label="Suara">🔊</button>
 <div id="dialog"></div>
+<div id="en"><i></i></div><div id="bar"></div><div id="toast"></div>
 <div id="pad">
   <button class="u" data-dx="0" data-dz="-1">▲</button>
   <button class="d" data-dx="0" data-dz="1">▼</button>
@@ -34,13 +43,317 @@
 <button id="act">A</button>
 <div id="start">
   <h1>Kebun Pixel</h1>
-  <p>Bertani, jual panen, dan kumpulkan 300 koin untuk Festival Panen.</p>
-  <p>Gerak: panah / WASD &nbsp; Aksi: Spasi / E &nbsp; Suara: M</p>
+  <p>Bertani, memancing, menambang, dan berteman dengan warga desa.</p>
+  <p>Gerak: panah / WASD &nbsp; Aksi: Spasi / E &nbsp; Alat: 1-6 &nbsp; Bibit: R &nbsp; Suara: M</p>
   <p style="margin-top:18px;color:#ffd35a">▶ Ketuk atau tekan tombol apa saja untuk mulai</p>
 </div>
 
-<script type="importmap">
-{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+<script type="module">
+/* ============ CONFIG & STATE ============ */
+const TITLE_KEY = 'kebun-pixel:muted', T = 16, VH = 180, W = 32, HM = 20, SD = 10;
+const SEASONS = ['Semi', 'Panas', 'Gugur', 'Salju'];
+const CROPS = [
+  { n: 'Wortel', s: [0], d: 3, p: 25, c: 8, col: '#f08a2a' }, { n: 'Selada', s: [0], d: 2, p: 18, c: 6, col: '#8fe36a' },
+  { n: 'Jagung', s: [1], d: 4, p: 40, c: 12, col: '#f2d84a' }, { n: 'Semangka', s: [1], d: 5, p: 65, c: 18, col: '#e8506a' },
+  { n: 'Labu', s: [2], d: 4, p: 50, c: 15, col: '#e07a1a' }, { n: 'Ubi', s: [2], d: 3, p: 32, c: 10, col: '#a05ac8' }];
+const ICON = ['⚒️', '💧', '🪓', '⛏️', '🎣', '🌱'];
+const TIPS = { D: ['Siram tanaman tiap hari, ya.', 'Setiap musim punya tanaman berbeda.', 'Musim salju tidak bisa bertani. Pergilah menambang!'],
+               L: ['Ikan menggigit kalau kamu sabar.', 'Tekan A saat tanda ! muncul.', 'Di tambang ada bijih emas yang mahal.'] };
+const GR = ['#7fbf5a', '#5fb04a', '#c9a54a', '#e6eef2'], GR2 = ['#74b350', '#54a342', '#bf9a40', '#d8e3e9'], LEAF = ['#3f8f4a', '#2f7a3a', '#d2691e', '#f5f9ff'];
+let day = 1, ses = 0, t = 360, coins = 100, en = 100, sel = 0, seedSel = 0, intro = false, lastHud = '', talked = {}, rewarded = {};
+const EMAX = 100, EN = 'en', seeds = [4, 3, 0, 0, 0, 0], harvest = [0, 0, 0, 0, 0, 0], inv = { kayu: 0, batu: 0, bijih: 0, ikan: 0 }, friend = { D: 0, L: 0 };
+const hud = document.getElementById('hud'), dlg = document.getElementById('dialog'), enI = document.querySelector('#en i');
+const bar = document.getElementById('bar'), tEl = document.getElementById('toast');
+let tt; const toast = m => { tEl.textContent = m; tEl.style.opacity = 1; clearTimeout(tt); tt = setTimeout(() => tEl.style.opacity = 0, 1500); };
+
+/* ============ MAP ============ */
+const M = Array.from({ length: HM }, () => Array(W).fill('.'));
+const rect = (c, x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) M[j][i] = c; };
+for (let i = 0; i < 44; i++) M[1 + (i * 7 + i * i) % 18][1 + (i * 13) % 30] = '#';
+rect('#', 0, 0, W, 1); rect('#', 0, HM - 1, W, 1); rect('#', 0, 0, 1, HM); rect('#', W - 1, 0, 1, HM);
+rect('.', 2, 2, 7, 6); rect('H', 3, 3, 3, 2); rect('f', 9, 7, 8, 4); rect('~', 3, 12, 8, 5); rect('r', 23, 11, 7, 6);
+rect('.', 17, 4, 5, 5); rect('.', 12, 12, 4, 5); rect('.', 11, 12, 1, 5);
+[[25, 13], [27, 12], [28, 15]].forEach(([x, y]) => M[y][x] = 'o');
+const soil = {};
+for (let y = 0; y < HM; y++) for (let x = 0; x < W; x++) if (M[y][x] === 'f') soil[x + ',' + y] = { tilled: false, planted: false, age: 0, watered: false, type: 0 };
+const npcs = [{ id: 'N', x: 19, y: 6, body: '#e8a0c0', hat: '#ffe08a' }, { id: 'D', x: 14, y: 13, body: '#6a9ad8', hat: '#8a5a3a' }, { id: 'L', x: 11, y: 14, body: '#4fc0a0', hat: '#f2f2f2' }];
+const solid = (x, y) => x < 0 || y < 0 || x >= W || y >= HM || '#~Hro'.includes(M[y][x]) || npcs.some(n => n.x === x && n.y === y);
+let gx = 5, gy = 6, px = 5, py = 6, fx = 0, fy = 1, mv = null, held = null, started = false, fish = { st: 0, t: 0, x: 0, y: 0 };
+
+/* ============ DIALOG ============ */
+let lines = null, li = 0, won = false;
+function say(arr) { lines = arr; li = 0; showLine(); }
+function showLine() {
+  dlg.style.display = 'block'; dlg.textContent = lines[li];
+  document.body.classList.add('has-dialog'); blip();
+}
+function advance() {
+  if (!lines) return;
+  li++;
+  if (li >= lines.length) {
+    lines = null; dlg.style.display = 'none';
+    document.body.classList.remove('has-dialog');
+  } else showLine();
+}
+/* ============ LOGIC ============ */
+const use = c => { if (en < c) { toast('Kelelahan! Tidur dulu 😴'); return false; } en -= c; return true; };
+function select(i) { sel = i; [...bar.children].forEach((b, j) => b.classList.toggle('sel', j === i)); }
+function cycleSeed() {
+  for (let k = 1; k <= 6; k++) { const j = (seedSel + k) % 6; if (CROPS[j].s.includes(ses)) { seedSel = j; break; } }
+  toast('Bibit: ' + CROPS[seedSel].n);
+}
+ICON.forEach((ic, i) => {
+  const b = document.createElement('button'); b.textContent = ic; bar.appendChild(b);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (sel === 5 && i === 5) cycleSeed(); select(i); });
+});
+select(0);
+addEventListener('keydown', e => { if (!started) return; if (/^[1-6]$/.test(e.key)) select(+e.key - 1); else if (e.key === 'r') cycleSeed(); });
+
+function sleep(forced) {
+  day++; const msg = [forced ? 'Larut malam, kamu ketiduran...' : 'Zzz... kamu tidur nyenyak.']; let wilt = false;
+  if (day > SD) { day = 1; ses = (ses + 1) % 4; msg.push(`Musim ${SEASONS[ses]} tiba! 🍂`); }
+  Object.values(soil).forEach(s => {
+    if (s.planted && !CROPS[s.type].s.includes(ses)) { s.planted = false; wilt = true; }
+    else if (s.planted && s.watered && s.age < CROPS[s.type].d) s.age++;
+    s.watered = false;
+  });
+  if (wilt) msg.push('Tanaman di luar musimnya layu... 🥀');
+  for (let y = 11; y < 17; y++) for (let x = 23; x < 30; x++) if (M[y][x] === '.' && Math.random() < 0.3) M[y][x] = 'r';
+  t = 360; en = forced ? EMAX * 0.7 : EMAX; talked = {};
+  msg.push(`Pagi hari ke-${day}. Energi pulih! ⚡`); say(msg);
+}
+function talk(n) {
+  if (n.id === 'N') {
+    let g = 0; harvest.forEach((q, i) => { g += q * CROPS[i].p; harvest[i] = 0; });
+    g += inv.kayu * 5 + inv.batu * 8 + inv.bijih * 60 + inv.ikan * (35 + ses * 5); inv.kayu = inv.batu = inv.bijih = inv.ikan = 0;
+    if (g > 0) { coins += g; fanfare(); say([`Bu Sari: Semua barangmu kubeli, +${g} koin! 🪙`]); return; }
+    const c = CROPS[seedSel], p = c.c * 3;
+    if (coins >= p) { coins -= p; seeds[seedSel] += 3; chime(); say([`Bu Sari: 3 bibit ${c.n}, ${p} koin. Selamat menanam! (ganti bibit: tombol R)`]); }
+    else say([`Bu Sari: 3 bibit ${c.n} harganya ${p} koin. Kumpulkan hasil dulu ya.`]);
+    return;
+  }
+  const nm = n.id === 'D' ? 'Pak Dedi' : 'Lina', m = []; let gift = false;
+  if (!talked[n.id]) { talked[n.id] = 1; friend[n.id] += 5; }
+  if (n.id === 'D') { const i = harvest.findIndex(q => q > 0); if (i >= 0) { harvest[i]--; friend.D += 30; gift = true; m.push(`${nm}: Wah, ${CROPS[i].n}! Terima kasih! 💛`); } }
+  else if (inv.ikan > 0) { inv.ikan--; friend.L += 30; gift = true; m.push(`${nm}: Ikan segar! Kamu baik sekali! 💛`); }
+  if (!gift) m.push(`${nm}: ` + TIPS[n.id][Math.floor(Math.random() * 3)]);
+  const h = Math.min(10, Math.floor(friend[n.id] / 50));
+  m.push('Hati: ' + '♥'.repeat(h) + '♡'.repeat(10 - h) + (n.id === 'D' ? '  (beri hasil panen)' : '  (beri ikan)'));
+  if (h >= 3 && !rewarded[n.id]) { rewarded[n.id] = 1; coins += 150; m.push('Hadiah persahabatan: +150 koin! 🎁'); }
+  say(m);
+}
+function act() {
+  if (lines) { advance(); return; }
+  if (!started) return;
+  if (fish.st) { if (fish.st === 2) { inv.ikan++; chime(); toast('Dapat ikan! 🐟'); } else toast('Terlalu cepat!'); fish.st = 0; return; }
+  const tx = gx + fx, ty = gy + fy;
+  if (ty < 0 || ty >= HM || tx < 0 || tx >= W) return;
+  const c = M[ty][tx], n = npcs.find(o => o.x === tx && o.y === ty), s = soil[tx + ',' + ty];
+  if (n) { talk(n); return; }
+  if (c === 'H') { sleep(false); return; }
+  if (s && s.planted && s.age >= CROPS[s.type].d) { harvest[s.type]++; s.planted = false; chime(); toast('Panen ' + CROPS[s.type].n + '! 🌾'); return; }
+  if (sel === 0 && s && !s.tilled) { if (use(2)) { s.tilled = true; blip(); } }
+  else if (sel === 1 && s && s.planted && !s.watered) { if (use(1)) { s.watered = true; blip(); } }
+  else if (sel === 2 && c === '#') { if (use(3)) { M[ty][tx] = '.'; inv.kayu += 2; blip(); toast('+2 kayu 🪵'); } }
+  else if (sel === 3 && (c === 'r' || c === 'o')) { if (use(3)) { M[ty][tx] = '.'; if (c === 'o') { inv.bijih++; toast('+1 bijih 💎'); } else { inv.batu++; toast('+1 batu 🪨'); } blip(); } }
+  else if (sel === 4 && c === '~') { if (use(2)) { fish = { st: 1, t: 1 + Math.random() * 2.5, x: tx, y: ty }; toast('Menunggu ikan...'); } }
+  else if (sel === 5 && s && s.tilled && !s.planted) {
+    const cr = CROPS[seedSel];
+    if (!cr.s.includes(ses)) toast('Bukan musimnya untuk ' + cr.n); else if (seeds[seedSel] < 1) toast('Bibit habis. Beli di Bu Sari');
+    else { seeds[seedSel]--; Object.assign(s, { planted: true, type: seedSel, age: 0, watered: false }); blip(); }
+  } else blip();
+}
+function tryMove(dx, dy) {
+  fx = dx; fy = dy; fish.st = 0;
+  const nx = gx + dx, ny = gy + dy;
+  if (solid(nx, ny)) return;
+  mv = { fx: gx, fy: gy, tx: nx, ty: ny, t: 0 }; gx = nx; gy = ny;
+}
+function updateHud() {
+  const hh = String(Math.floor(t / 60) % 24).padStart(2, '0'), mm = String(Math.floor(t % 60 / 10) * 10).padStart(2, '0');
+  const hv = harvest.reduce((a, b) => a + b, 0);
+  const s = `${SEASONS[ses]} ${day}/${SD} · ${hh}:${mm}  🪙${coins}\n🌱${CROPS[seedSel].n}×${seeds[seedSel]} 🪵${inv.kayu} 🪨${inv.batu} 💎${inv.bijih} 🐟${inv.ikan} 🌾${hv}`;
+  if (s !== lastHud) { lastHud = s; hud.textContent = s; }
+  enI.style.width = Math.max(0, en / EMAX * 100) + '%';
+}
+
+/* ============ RENDER ============ */
+const cv = document.createElement('canvas'); document.body.appendChild(cv);
+const ctx = cv.getContext('2d'); let VW = 320;
+function resize() { VW = Math.round(VH * innerWidth / innerHeight); cv.width = VW; cv.height = VH; ctx.imageSmoothingEnabled = false; }
+addEventListener('resize', resize); resize();
+const F = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+const hash = (x, y) => ((x * 73856093) ^ (y * 19349663)) >>> 0;
+function sprite(x, y, body, hat, front) {
+  F('#0003', x + 3, y + 13, 10, 3); F(body, x + 4, y + 7, 8, 6); F('#ffd7a8', x + 4, y + 2, 8, 6); F(hat, x + 3, y, 10, 3);
+  if (front) { F('#3b2a20', x + 5, y + 5, 2, 2); F('#3b2a20', x + 9, y + 5, 2, 2); }
+}
+function draw(now) {
+  const camX = Math.max(0, Math.min(W * T - VW, Math.round(px * T + 8 - VW / 2))), camY = Math.max(0, Math.min(HM * T - VH, Math.round(py * T + 8 - VH / 2)));
+  F('#1b1426', 0, 0, VW, VH);
+  const x0 = Math.floor(camX / T), x1 = Math.min(W - 1, Math.ceil((camX + VW) / T)), y0 = Math.floor(camY / T), y1 = Math.min(HM - 1, Math.ceil((camY + VH) / T));
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const c = M[y][x], sx = x * T - camX, sy = y * T - camY, h = hash(x, y), s = soil[x + ',' + y];
+    F(c === '~' ? '#4d9fd6' : s ? (s.tilled ? (s.watered ? '#4a3320' : '#6b4a2a') : '#a07a48') : (x + y) % 2 ? GR[ses] : GR2[ses], sx, sy, T, T);
+    if (c === '.' && h % 6 === 0) F(GR2[ses], sx + h % 11 + 2, sy + h % 7 + 3, 2, 2);
+    if (c === '~' && (h + Math.floor(now / 600)) % 4 === 0) F('#9fd8f0', sx + 4, sy + 7, 6, 1);
+    if (c === '#') { F('#7a4b2a', sx + 6, sy + 8, 4, 8); F(LEAF[ses], sx + 1, sy, 14, 11); F('#0002', sx + 3, sy + 6, 10, 4); }
+    if (c === 'H') { if (M[y - 1][x] !== 'H') { F('#6e4a30', sx, sy, T, T); F('#c4533a', sx, sy, T, 12); } else { F('#e8c9a0', sx, sy, T, T); if (x === 4) F('#7a4b2a', sx + 4, sy + 4, 8, 12); else F('#8fc8e8', sx + 5, sy + 4, 6, 5); } }
+    if (c === 'r' || c === 'o') { F('#8a8a92', sx + 2, sy + 4, 12, 10); F('#aaaab4', sx + 3, sy + 5, 5, 3); if (c === 'o') { F('#ffd35a', sx + 5, sy + 8, 2, 2); F('#ffd35a', sx + 9, sy + 10, 2, 2); } }
+    if (s && s.planted) {
+      const cr = CROPS[s.type];
+      if (s.age >= cr.d) { F(cr.col, sx + 4, sy + 4, 8, 8); F('#fff6', sx + 5, sy + 5, 2, 2); }
+      else { const hh = 3 + s.age * 3; F('#5fbf4a', sx + 7, sy + 13 - hh, 2, hh); F('#5fbf4a', sx + 4, sy + 13 - hh, 3, 2); }
+    }
+  }
+  npcs.forEach(n => sprite(n.x * T - camX, n.y * T - camY - 2, n.body, n.hat, true));
+  sprite(px * T - camX, py * T - camY - 2, '#e8744f', '#f2d070', fy >= 0);
+  if (fish.st) {
+    F('#e33', fish.x * T - camX + 6, fish.y * T - camY + 6, 4, 4);
+    if (fish.st === 2) { ctx.fillStyle = '#fff'; ctx.font = 'bold 14px monospace'; ctx.fillText('!', px * T - camX + 6, py * T - camY - 6); }
+  }
+  const d = Math.min(1, Math.max(0, (t - 1020) / 240));
+  if (d > 0) F(`rgba(25,20,70,${d * 0.5})`, 0, 0, VW, VH);
+}
+
+/* ============ INPUT ============ */
+const KEYS = { ArrowUp:[0,-1], w:[0,-1], ArrowDown:[0,1], s:[0,1], ArrowLeft:[-1,0], a:[-1,0], ArrowRight:[1,0], d:[1,0] };
+addEventListener('keydown', e => {
+  if (!started) { begin(); return; }
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (KEYS[k]) { held = { x: KEYS[k][0], z: KEYS[k][1] }; e.preventDefault(); }
+  else if (k === ' ' || k === 'e' || k === 'Enter') { act(); e.preventDefault(); }
+  else if (k === 'm') toggleMute();
+});
+addEventListener('keyup', e => {
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (KEYS[k] && held && held.x === KEYS[k][0] && held.z === KEYS[k][1]) held = null;
+});
+document.querySelectorAll('#pad button').forEach(b => {
+  const set = e => { e.preventDefault(); held = { x: +b.dataset.dx, z: +b.dataset.dz }; };
+  const clear = () => { held = null; };
+  b.addEventListener('pointerdown', set);
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => b.addEventListener(ev, clear));
+});
+document.getElementById('act').addEventListener('pointerdown', e => { e.preventDefault(); act(); });
+dlg.addEventListener('pointerdown', advance);
+
+/* ============ AUDIO: musik hangat prosedural ============ */
+let actx = null, master = null, muted = false, timer = null;
+try { muted = localStorage.getItem(TITLE_KEY) === '1'; } catch (e) {}
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+const BPM = 72, beat = 60 / BPM;
+// [bass, [triad]] : C - Am - F - G (I vi IV V)
+const CHORDS = [[48, [60, 64, 67, 71]], [45, [57, 60, 64, 67]], [41, [57, 60, 64, 65]], [43, [55, 59, 62, 64]]];
+const PENT = [72, 74, 76, 79, 81, 84];
+const ARP = [0, 1, 2, 3, 2, 1, 2, 1];
+let nextT = 0, step = 0;
+
+function impulse(ctx, sec, decay) {
+  const n = Math.floor(ctx.sampleRate * sec), buf = ctx.createBuffer(2, n, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const d = buf.getChannelData(c);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay);
+  }
+  return buf;
+}
+function setupAudio() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  actx = new AC();
+  master = actx.createGain(); master.gain.value = muted ? 0 : 0.45;
+  const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
+  const rev = actx.createConvolver(); rev.buffer = impulse(actx, 2.5, 2.2);
+  const wet = actx.createGain(); wet.gain.value = 0.35;
+  master.connect(lp); lp.connect(actx.destination);
+  lp.connect(rev); rev.connect(wet); wet.connect(actx.destination);
+  ocean();
+  nextT = actx.currentTime + 0.1;
+  timer = setInterval(schedule, 100);
+}
+function ocean() { // deburan ombak lembut
+  const n = actx.sampleRate * 2, b = actx.createBuffer(1, n, actx.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  const src = actx.createBufferSource(); src.buffer = b; src.loop = true;
+  const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 500;
+  const g = actx.createGain(); g.gain.value = 0.025;
+  const lfo = actx.createOscillator(), lg = actx.createGain(); lfo.frequency.value = 0.12; lg.gain.value = 0.02;
+  lfo.connect(lg); lg.connect(g.gain);
+  src.connect(f); f.connect(g); g.connect(master); src.start(); lfo.start();
+}
+function note(midi, t, dur, type, vol, attack) {
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.value = mtof(midi);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(vol, t + (attack || 0.02));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(master);
+  o.start(t); o.stop(t + dur + 0.05);
+}
+function schedule() {
+  if (!actx || document.hidden) { if (actx) nextT = Math.max(nextT, actx.currentTime + 0.1); return; }
+  while (nextT < actx.currentTime + 0.3) {
+    const bar = Math.floor(step / 8) % CHORDS.length, s = step % 8;
+    const [bass, tri] = CHORDS[bar];
+    const t = nextT + (Math.random() - 0.5) * 0.02; // sedikit "manusiawi"
+    if (s === 0) {
+      tri.forEach(m => note(m, t, beat * 4, 'triangle', 0.05, 0.4));
+      note(bass, t, beat * 3.5, 'sine', 0.12, 0.05);
+    }
+    note(tri[ARP[s]] + 12, t, beat * 1.5, 'sine', 0.06 + Math.random() * 0.02, 0.01);
+    if (s % 4 === 2 && Math.random() < 0.6)
+      note(PENT[Math.floor(Math.random() * PENT.length)], t, beat * 2, 'triangle', 0.045, 0.05);
+    nextT += beat / 2; step++;
+  }
+}
+function sfx(notes, type, vol) {
+  if (!actx || muted) return;
+  const t0 = actx.currentTime;
+  notes.forEach((m, i) => note(m, t0 + i * 0.12, 0.25, type || 'sine', vol || 0.08, 0.01));
+}
+const chime = () => sfx([76, 83], 'sine', 0.09);
+const fanfare = () => sfx([72, 76, 79, 84, 88], 'triangle', 0.08);
+const blip = () => sfx([PENT[Math.floor(Math.random() * PENT.length)] - 12], 'triangle', 0.04);
+
+function toggleMute() {
+  muted = !muted;
+  try { localStorage.setItem(TITLE_KEY, muted ? '1' : '0'); } catch (e) {}
+  if (master) master.gain.setTargetAtTime(muted ? 0 : 0.45, actx.currentTime, 0.1);
+  muteBtn.textContent = muted ? '🔇' : '🔊';
+}
+const muteBtn = document.getElementById('mute');
+muteBtn.textContent = muted ? '🔇' : '🔊';
+muteBtn.addEventListener('click', e => { e.stopPropagation(); toggleMute(); });
+
+/* ============ START ============ */
+const startEl = document.getElementById('start');
+function begin() {
+  if (started) return;
+  started = true; startEl.style.display = 'none';
+  setupAudio();
+  if (actx && actx.state === 'suspended') actx.resume();
+}
+startEl.addEventListener('pointerdown', begin);
+
+/* ============ LOOP ============ */
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (started && !intro) {
+    intro = true;
+    say(['Selamat datang di Kebun Pixel! 🌱', 'Pilih alat di kanan (1-6). A / Spasi = pakai alat ke arah depan.', 'Cangkul → tanam bibit → siram tiap hari → panen. Tidur di rumah untuk ganti hari.', 'Mancing di kolam, menambang di batu sebelah kanan, dan berteman dengan warga ♥']);
+  }
+  if (started && !lines) { t += dt * 4.5; if (t >= 1440) sleep(true); }
+  if (fish.st === 1) { fish.t -= dt; if (fish.t <= 0) { fish.st = 2; fish.t = 0.9; blip(); } }
+  else if (fish.st === 2) { fish.t -= dt; if (fish.t <= 0) { fish.st = 0; toast('Ikan lepas...'); } }
+  if (mv) {
+    mv.t += dt / 0.14; const k = Math.min(1, mv.t);
+    px = mv.fx + (mv.tx - mv.fx) * k; py = mv.fy + (mv.ty - mv.fy) * k;
+    if (k >= 1) mv = null;
+  } else if (held && !lines && started) tryMove(held.x, held.z);
+  updateHud(); draw(now); requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
 </script>
 <script type="module">
 import * as THREE from 'three';

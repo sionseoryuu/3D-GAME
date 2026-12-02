@@ -1,10 +1,11 @@
-# Kebun Pixel
+# Kebun Pixel (2D)
 
-Game bertani 3D pixel yang santai dan hangat. Cangkul tanah, tanam bibit labu, siram setiap hari, panen, jual ke Bu Sari, lalu tidur di rumah. Kumpulkan 300 koin untuk Festival Panen.
+Game bertani santai bergaya pixel 2D top-down. Bertani lintas musim, memancing, menambang, dan berteman dengan warga desa.
 
 ## Kontrol
 - Gerak: panah / WASD (atau D-pad di HP)
-- Aksi (cangkul, tanam, siram, panen, bicara, tidur): Spasi / E / Enter atau tombol A
+- Pakai alat / bicara / tidur / panen: Spasi, E, Enter, atau tombol A
+- Pilih alat: tombol 1-6 atau ketuk hotbar di kanan. Ganti jenis bibit: R (atau ketuk slot bibit lagi)
 - Suara: M
 
 ## Main online
@@ -14,4 +15,4 @@ https://USERNAME.github.io/NAMA-REPO/
 Settings > Pages > Source: GitHub Actions, lalu push ke `main`.
 
 ## Kredit
-Kode, grafis, dan musik orisinal. Dibangun dengan [Three.js](https://threejs.org).
+Kode, grafis, dan musik orisinal; tidak memakai aset dari game lain.
