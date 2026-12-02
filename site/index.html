@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Pulau Pixel</title>
+<style>
+  html,body{margin:0;height:100%;background:#1b1426;overflow:hidden;font-family:ui-monospace,Menlo,Consolas,monospace;color:#ffe9c7;-webkit-user-select:none;user-select:none}
+  canvas{display:block;width:100vw;height:100vh;image-rendering:pixelated;image-rendering:crisp-edges}
+  #hud{position:fixed;top:10px;left:12px;font-size:16px;text-shadow:0 2px 0 #2b1d3d}
+  #mute{position:fixed;top:6px;right:10px;font-size:22px;background:none;border:0;color:#ffe9c7;cursor:pointer}
+  #dialog{position:fixed;left:4%;right:4%;bottom:5%;padding:12px 16px;background:#2a1f3df0;border:3px solid #f4b860;font-size:16px;line-height:1.4;display:none}
+  #start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(#4a2f55,#1b1426);z-index:10;cursor:pointer;text-align:center;padding:20px}
+  #start h1{font-size:30px;margin:0 0 8px;color:#ffd35a}
+  #start p{margin:4px 0;opacity:.9}
+  #pad{position:fixed;left:14px;bottom:14px;width:150px;height:150px;touch-action:none}
+  #pad button,#act{position:absolute;width:48px;height:48px;border-radius:10px;border:2px solid #f4b860;background:#2a1f3dc0;color:#ffe9c7;font-size:20px;touch-action:none}
+  #act{right:16px;bottom:24px;width:64px;height:64px;border-radius:32px}
+  #pad .u{left:51px;top:0}#pad .d{left:51px;top:102px}#pad .l{left:0;top:51px}#pad .r{left:102px;top:51px}
+  body.has-dialog #pad{display:none}
+  @media (hover:hover) and (pointer:fine){#pad,#act{display:none}}
+</style>
+</head>
+<body>
+<div id="hud">🐚 0/0</div>
+<button id="mute" aria-label="Suara">🔊</button>
+<div id="dialog"></div>
+<div id="pad">
+  <button class="u" data-dx="0" data-dz="-1">▲</button>
+  <button class="d" data-dx="0" data-dz="1">▼</button>
+  <button class="l" data-dx="-1" data-dz="0">◀</button>
+  <button class="r" data-dx="1" data-dz="0">▶</button>
+</div>
+<button id="act">A</button>
+<div id="start">
+  <h1>Pulau Pixel</h1>
+  <p>Kumpulkan 5 kerang emas dan nyalakan kembali mercusuar pulau.</p>
+  <p>Gerak: panah / WASD &nbsp; Bicara: Spasi / E &nbsp; Suara: M</p>
+  <p style="margin-top:18px;color:#ffd35a">▶ Ketuk atau tekan tombol apa saja untuk mulai</p>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* ============ CONFIG & DATA ============ */
+const RES_H = 180; // tinggi resolusi internal: makin kecil = piksel makin besar
+const MAP = [
+  "~~~~~~~~~~~~~~~~",
+  "~~~~..##..~~~~~~",
+  "~~..*....#..~~~~",
+  "~~.#..N....*.~~~",
+  "~~......#....~~~",
+  "~.*...P......#.~",
+  "~..#.....~~...~~",
+  "~~.....~~~..*.~~",
+  "~~..#...~...#.~~",
+  "~~~.....*.....~~",
+  "~~~~..#....~~~~~",
+  "~~~~~~~~~~~~~~~~"
+];
+const PAL = { grass1:0x6fc66b, grass2:0x62b85e, sand1:0xf2d398, sand2:0xe8c785, water:0x3fb8c9, trunk:0x7a4b2a, leaf:0x3f8f4a,
+              star:0xffd35a, player:0xe8744f, skin:0xffd7a8, npc:0x9a6ad8, fog:0xffc98f };
+const TITLE_KEY = 'pulau-pixel:muted';
+
+/* ============ RENDERER ============ */
+const renderer = new THREE.WebGLRenderer({ antialias: false });
+renderer.setPixelRatio(1);
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(PAL.fog);
+scene.fog = new THREE.Fog(PAL.fog, 10, 26);
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 60);
+scene.add(new THREE.HemisphereLight(0xfff1d6, 0x6b4a7a, 0.9));
+const sun = new THREE.DirectionalLight(0xffd9a0, 0.8);
+sun.position.set(5, 10, 4);
+scene.add(sun);
+
+function resize() {
+  const w = Math.max(1, Math.round(RES_H * innerWidth / innerHeight));
+  renderer.setSize(w, RES_H, false);
+  camera.aspect = w / RES_H;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+/* ============ WORLD ============ */
+const mat = c => new THREE.MeshLambertMaterial({ color: c });
+const box = (w, h, d, c) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c));
+const H = MAP.length, W = MAP[0].length;
+const solid = (x, z) => x < 0 || z < 0 || x >= W || z >= H || '#~'.includes(MAP[z][x]);
+
+const nearWater = (x, z) => [[1,0],[-1,0],[0,1],[0,-1]].some(([a, b]) => { const r = MAP[z + b]; return !r || r[x + a] === undefined || r[x + a] === '~'; });
+const items = [];
+let npcPos = null, start = { x: 1, z: 1 };
+for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
+  const c = MAP[z][x], water = c === '~';
+  const g = box(1, 0.5, 1, water ? PAL.water : nearWater(x, z) ? ((x + z) % 2 ? PAL.sand1 : PAL.sand2) : ((x + z) % 2 ? PAL.grass1 : PAL.grass2));
+  g.position.set(x, water ? -0.35 : -0.25, z);
+  scene.add(g);
+  if (c === '#') {
+    const t = box(0.2, 1.2, 0.2, PAL.trunk); t.position.set(x, 0.6, z);
+    const l = box(1.2, 0.2, 1.2, PAL.leaf);  l.position.set(x, 1.3, z);
+    const l2 = box(0.5, 0.2, 0.5, PAL.leaf); l2.position.set(x, 1.5, z);
+    scene.add(t, l, l2);
+  }
+  if (c === '*') {
+    const s = box(0.4, 0.4, 0.4, PAL.star);
+    s.position.set(x, 0.5, z); s.rotation.set(0.6, 0, 0.6);
+    scene.add(s); items.push({ x, z, mesh: s, got: false });
+  }
+  if (c === 'N') npcPos = { x, z };
+  if (c === 'P') start = { x, z };
+}
+
+function person(bodyColor, hatColor) {
+  const g = new THREE.Group();
+  const b = box(0.5, 0.5, 0.35, bodyColor); b.position.y = 0.3;
+  const h = box(0.4, 0.4, 0.4, PAL.skin);   h.position.y = 0.78;
+  g.add(b, h);
+  if (hatColor) { const hat = box(0.5, 0.15, 0.5, hatColor); hat.position.y = 1.02; g.add(hat); }
+  return g;
+}
+const player = person(PAL.player, 0xffd35a);
+scene.add(player);
+if (npcPos) {
+  const npc = person(PAL.npc, 0x5a3f8f);
+  npc.position.set(npcPos.x, 0, npcPos.z);
+  scene.add(npc);
+}
+
+/* ============ STATE ============ */
+let gx = start.x, gz = start.z, moving = null, held = null, started = false;
+let got = 0;
+const total = items.length;
+const hud = document.getElementById('hud');
+const dlg = document.getElementById('dialog');
+player.position.set(gx, 0, gz);
+const updateHud = () => { hud.textContent = `🐚 ${got}/${total}`; };
+updateHud();
+
+/* ============ DIALOG ============ */
+let lines = null, li = 0, won = false;
+function say(arr) { lines = arr; li = 0; showLine(); }
+function showLine() {
+  dlg.style.display = 'block'; dlg.textContent = lines[li];
+  document.body.classList.add('has-dialog'); blip();
+}
+function advance() {
+  if (!lines) return;
+  li++;
+  if (li >= lines.length) {
+    lines = null; dlg.style.display = 'none';
+    document.body.classList.remove('has-dialog');
+  } else showLine();
+}
+function talk() {
+  if (got >= total) {
+    won = true;
+    say(['Kamu berhasil! Semua kerang emas sudah terkumpul.', 'Mercusuar menyala lagi dan seluruh pulau bersinar hangat. Terima kasih, petualang! 🌅', 'Silakan jalan-jalan menikmati deburan ombak dan musik senja.']);
+    fanfare();
+  } else if (got === 0) {
+    say(['Halo, petualang! Aku Pak Layar, penjaga mercusuar.', 'Lima kerang emas penyala mercusuar hanyut ke seluruh pulau.', `Temukan ${total} kerang itu, lalu kembali bicara padaku.`]);
+  } else {
+    say([`Kamu sudah punya ${got} dari ${total} kerang. Terus semangat!`]);
+  }
+}
+
+/* ============ MOVEMENT ============ */
+function tryMove(dx, dz) {
+  player.rotation.y = Math.atan2(dx, dz);
+  const nx = gx + dx, nz = gz + dz;
+  if (npcPos && nx === npcPos.x && nz === npcPos.z) { talk(); held = null; return; }
+  if (solid(nx, nz)) return;
+  moving = { fx: gx, fz: gz, tx: nx, tz: nz, t: 0 };
+  gx = nx; gz = nz;
+}
+function collect() {
+  const it = items.find(i => !i.got && i.x === gx && i.z === gz);
+  if (!it) return;
+  it.got = true; scene.remove(it.mesh); got++; updateHud(); chime();
+}
+
+/* ============ INPUT ============ */
+const KEYS = { ArrowUp:[0,-1], w:[0,-1], ArrowDown:[0,1], s:[0,1], ArrowLeft:[-1,0], a:[-1,0], ArrowRight:[1,0], d:[1,0] };
+addEventListener('keydown', e => {
+  if (!started) { begin(); return; }
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (KEYS[k]) { held = { x: KEYS[k][0], z: KEYS[k][1] }; e.preventDefault(); }
+  else if (k === ' ' || k === 'e' || k === 'Enter') { advance(); e.preventDefault(); }
+  else if (k === 'm') toggleMute();
+});
+addEventListener('keyup', e => {
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (KEYS[k] && held && held.x === KEYS[k][0] && held.z === KEYS[k][1]) held = null;
+});
+document.querySelectorAll('#pad button').forEach(b => {
+  const set = e => { e.preventDefault(); held = { x: +b.dataset.dx, z: +b.dataset.dz }; };
+  const clear = () => { held = null; };
+  b.addEventListener('pointerdown', set);
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => b.addEventListener(ev, clear));
+});
+document.getElementById('act').addEventListener('pointerdown', e => { e.preventDefault(); advance(); });
+dlg.addEventListener('pointerdown', advance);
+
+/* ============ AUDIO: musik hangat prosedural ============ */
+let actx = null, master = null, muted = false, timer = null;
+try { muted = localStorage.getItem(TITLE_KEY) === '1'; } catch (e) {}
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+const BPM = 72, beat = 60 / BPM;
+// [bass, [triad]] : C - Am - F - G (I vi IV V)
+const CHORDS = [[48, [60, 64, 67, 71]], [45, [57, 60, 64, 67]], [41, [57, 60, 64, 65]], [43, [55, 59, 62, 64]]];
+const PENT = [72, 74, 76, 79, 81, 84];
+const ARP = [0, 1, 2, 3, 2, 1, 2, 1];
+let nextT = 0, step = 0;
+
+function impulse(ctx, sec, decay) {
+  const n = Math.floor(ctx.sampleRate * sec), buf = ctx.createBuffer(2, n, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const d = buf.getChannelData(c);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay);
+  }
+  return buf;
+}
+function setupAudio() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  actx = new AC();
+  master = actx.createGain(); master.gain.value = muted ? 0 : 0.45;
+  const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
+  const rev = actx.createConvolver(); rev.buffer = impulse(actx, 2.5, 2.2);
+  const wet = actx.createGain(); wet.gain.value = 0.35;
+  master.connect(lp); lp.connect(actx.destination);
+  lp.connect(rev); rev.connect(wet); wet.connect(actx.destination);
+  ocean();
+  nextT = actx.currentTime + 0.1;
+  timer = setInterval(schedule, 100);
+}
+function ocean() { // deburan ombak lembut
+  const n = actx.sampleRate * 2, b = actx.createBuffer(1, n, actx.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  const src = actx.createBufferSource(); src.buffer = b; src.loop = true;
+  const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 500;
+  const g = actx.createGain(); g.gain.value = 0.025;
+  const lfo = actx.createOscillator(), lg = actx.createGain(); lfo.frequency.value = 0.12; lg.gain.value = 0.02;
+  lfo.connect(lg); lg.connect(g.gain);
+  src.connect(f); f.connect(g); g.connect(master); src.start(); lfo.start();
+}
+function note(midi, t, dur, type, vol, attack) {
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.value = mtof(midi);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(vol, t + (attack || 0.02));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(master);
+  o.start(t); o.stop(t + dur + 0.05);
+}
+function schedule() {
+  if (!actx || document.hidden) { if (actx) nextT = Math.max(nextT, actx.currentTime + 0.1); return; }
+  while (nextT < actx.currentTime + 0.3) {
+    const bar = Math.floor(step / 8) % CHORDS.length, s = step % 8;
+    const [bass, tri] = CHORDS[bar];
+    const t = nextT + (Math.random() - 0.5) * 0.02; // sedikit "manusiawi"
+    if (s === 0) {
+      tri.forEach(m => note(m, t, beat * 4, 'triangle', 0.05, 0.4));
+      note(bass, t, beat * 3.5, 'sine', 0.12, 0.05);
+    }
+    note(tri[ARP[s]] + 12, t, beat * 1.5, 'sine', 0.06 + Math.random() * 0.02, 0.01);
+    if (s % 4 === 2 && Math.random() < 0.6)
+      note(PENT[Math.floor(Math.random() * PENT.length)], t, beat * 2, 'triangle', 0.045, 0.05);
+    nextT += beat / 2; step++;
+  }
+}
+function sfx(notes, type, vol) {
+  if (!actx || muted) return;
+  const t0 = actx.currentTime;
+  notes.forEach((m, i) => note(m, t0 + i * 0.12, 0.25, type || 'sine', vol || 0.08, 0.01));
+}
+const chime = () => sfx([76, 83], 'sine', 0.09);
+const fanfare = () => sfx([72, 76, 79, 84, 88], 'triangle', 0.08);
+const blip = () => sfx([PENT[Math.floor(Math.random() * PENT.length)] - 12], 'triangle', 0.04);
+
+function toggleMute() {
+  muted = !muted;
+  try { localStorage.setItem(TITLE_KEY, muted ? '1' : '0'); } catch (e) {}
+  if (master) master.gain.setTargetAtTime(muted ? 0 : 0.45, actx.currentTime, 0.1);
+  muteBtn.textContent = muted ? '🔇' : '🔊';
+}
+const muteBtn = document.getElementById('mute');
+muteBtn.textContent = muted ? '🔇' : '🔊';
+muteBtn.addEventListener('click', e => { e.stopPropagation(); toggleMute(); });
+
+/* ============ START ============ */
+const startEl = document.getElementById('start');
+function begin() {
+  if (started) return;
+  started = true; startEl.style.display = 'none';
+  setupAudio();
+  if (actx && actx.state === 'suspended') actx.resume();
+}
+startEl.addEventListener('pointerdown', begin);
+
+/* ============ LOOP ============ */
+let last = performance.now();
+const camTarget = new THREE.Vector3();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (moving) {
+    moving.t += dt / 0.16;
+    const k = Math.min(1, moving.t);
+    player.position.x = moving.fx + (moving.tx - moving.fx) * k;
+    player.position.z = moving.fz + (moving.tz - moving.fz) * k;
+    player.position.y = Math.sin(k * Math.PI) * 0.15;
+    if (k >= 1) { moving = null; collect(); }
+  } else if (held && !lines && started) {
+    tryMove(held.x, held.z);
+  }
+  items.forEach(i => { if (!i.got) { i.mesh.rotation.y += dt * 2; i.mesh.position.y = 0.5 + Math.sin(now / 300 + i.x) * 0.08; } });
+  camTarget.set(player.position.x, 6.5, player.position.z + 6.5);
+  camera.position.lerp(camTarget, 0.1);
+  camera.lookAt(player.position.x, 0.3, player.position.z);
+  renderer.render(scene, camera);
+  requestAnimationFrame(loop);
+}
+camera.position.set(gx, 6.5, gz + 6.5);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
