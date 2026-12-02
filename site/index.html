@@ -54,6 +54,9 @@ body{font-family:ui-rounded,"Trebuchet MS",system-ui,sans-serif}
   <p style="margin-top:18px;color:#ffd35a">▶ Ketuk atau tekan tombol apa saja untuk mulai</p>
 </div>
 
+<script>
+addEventListener('error',function(e){var s=document.getElementById('start');if(!s)return;var d=document.getElementById('err');if(!d){d=document.createElement('p');d.id='err';d.style.cssText='color:#ff8a8a;font-size:12px;max-width:90%;word-break:break-word';s.appendChild(d)}d.textContent='Error: '+(e.message||'?')+' ('+(e.lineno||0)+')'});
+</script>
 <script type="module">
 /* ============ CONFIG & STATE ============ */
 const TITLE_KEY = 'kebun-pixel:muted', T = 16, VH = 180, W = 32, HM = 20, SD = 10;
@@ -429,10 +432,9 @@ const startEl = document.getElementById('start');
 function begin() {
   if (started) return;
   started = true; startEl.style.display = 'none';
-  setupAudio();
-  if (actx && actx.state === 'suspended') actx.resume();
+  try { setupAudio(); if (actx && actx.state === 'suspended') actx.resume(); } catch (e) { console.warn('audio gagal', e); }
 }
-startEl.addEventListener('pointerdown', begin);
+['pointerdown', 'touchstart', 'click'].forEach(ev => startEl.addEventListener(ev, begin, { passive: true }));
 
 /* ============ LOOP ============ */
 let last = performance.now();
