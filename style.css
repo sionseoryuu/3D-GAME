@@ -62,7 +62,8 @@ body {
     width: 100%;
     height: 100%;
     display: block;
-    image-rendering: pixelated;
+    touch-action: none;
+    cursor: grab;
 }
 
 .hidden {
@@ -892,4 +893,39 @@ body {
     40% { transform: rotate(4deg); }
     60% { transform: rotate(-2deg); }
     80% { transform: rotate(2deg); }
+}
+
+/* ================= LAYAR SEMPIT (HP potret) ================= */
+@media (max-width: 600px) {
+    .hud-top {
+        padding: 8px;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+    .title-badge {
+        display: none;
+    }
+    .hud-badge {
+        padding: 6px 10px;
+        max-width: calc(100% - 150px);
+    }
+    .hud-title {
+        font-size: 0.8rem;
+    }
+    .hud-subtitle {
+        font-size: 0.7rem;
+    }
+    .hud-btn {
+        padding: 6px 9px;
+        font-size: 0.8rem;
+    }
+    .hud-controls {
+        gap: 5px;
+        margin-left: auto;
+    }
+    #toast-container {
+        top: 64px;
+        right: 8px;
+        max-width: 70vw;
+    }
 }
