@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Surprise Birthday Adventure 🎂</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div id="game-wrapper">
+        <!-- Canvas Utama Game -->
+        <canvas id="gameCanvas" width="960" height="540"></canvas>
+
+        <!-- HUD (Heads-Up Display) -->
+        <div id="hud" class="hidden">
+            <div class="hud-top">
+                <div class="hud-badge title-badge">
+                    <span class="heart-pulse">❤️</span>
+                    <div>
+                        <div class="hud-title">Birthday Adventure</div>
+                        <div id="area-indicator" class="hud-subtitle">Halaman Rumah</div>
+                    </div>
+                </div>
+
+                <div class="hud-badge quest-badge" id="quest-hud-btn" title="Klik untuk detail misi">
+                    <span class="quest-icon">📜</span>
+                    <div>
+                        <div id="quest-progress-text" class="hud-title">Quest: 0/6</div>
+                        <div id="current-objective-text" class="hud-subtitle">Periksa kotak surat</div>
+                    </div>
+                </div>
+
+                <div class="hud-controls">
+                    <button class="hud-btn" id="btn-inventory" aria-label="Inventory">🎒 <span class="btn-label">Tas</span></button>
+                    <button class="hud-btn" id="btn-memories" aria-label="Memories">📸 <span class="btn-label">Memori</span></button>
+                    <button class="hud-btn" id="btn-audio" aria-label="Audio">🔊</button>
+                    <button class="hud-btn" id="btn-menu" aria-label="Menu">⚙️</button>
+                </div>
+            </div>
+
+            <!-- Notifikasi Floating (Toast) -->
+            <div id="toast-container"></div>
+
+            <!-- Prompt Interaksi Desktop -->
+            <div id="interact-prompt" class="hidden">
+                <span class="key-cap">E</span> <span id="interact-label">Periksa</span>
+            </div>
+
+            <!-- Kontrol Mobile (Touch) -->
+            <div id="mobile-controls">
+                <div id="joystick-zone">
+                    <div id="joystick-base">
+                        <div id="joystick-stick"></div>
+                    </div>
+                </div>
+                <button id="mobile-interact-btn" class="hidden">INTERACT ✨</button>
+            </div>
+        </div>
+
+        <!-- SCENE 1: Opening Cinematic -->
+        <div id="opening-screen" class="overlay-screen">
+            <div class="opening-content">
+                <p id="opening-text-1" class="fade-text">Ada seseorang yang sedang menyiapkan sesuatu untukmu...</p>
+                <div id="opening-text-2" class="fade-text hidden">
+                    <p>Sebuah hadiah kecil.</p>
+                    <p class="mt-2">Tapi untuk menemukannya...</p>
+                    <p class="highlight-warm">kamu harus menjelajah terlebih dahulu.</p>
+                </div>
+                <div id="opening-actions" class="hidden">
+                    <button id="btn-start-new" class="primary-btn pulse-glow">START ADVENTURE 🎁</button>
+                    <button id="btn-continue" class="secondary-btn hidden">CONTINUE ADVENTURE ▶️</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- DIALOG BOX (Visual Novel Style) -->
+        <div id="dialog-box" class="hidden">
+            <div class="dialog-header">
+                <span id="dialog-speaker">📬 Kotak Surat</span>
+            </div>
+            <div id="dialog-text"></div>
+            <div class="dialog-footer">
+                <button id="dialog-next-btn" class="small-btn">Lanjut ▾</button>
+            </div>
+        </div>
+
+        <!-- MODAL: Inventory & Quest -->
+        <div id="modal-inventory" class="modal-backdrop hidden">
+            <div class="modal-card">
+                <div class="modal-header">
+                    <h3>🎒 Tas & Daftar Misi</h3>
+                    <button class="close-modal-btn" data-close="modal-inventory">✕</button>
+                </div>
+                <div class="modal-body split-body">
+                    <div class="panel-section">
+                        <h4>Item Terkumpul</h4>
+                        <div id="inventory-grid" class="inventory-grid">
+                            <!-- Diisi via JS -->
+                        </div>
+                        <p id="item-desc-box" class="item-desc">Pilih item untuk melihat kegunaannya.</p>
+                    </div>
+                    <div class="panel-section">
+                        <h4>Daftar Quest (<span id="modal-quest-count">0/6</span>)</h4>
+                        <ul id="quest-list" class="quest-list">
+                            <!-- Diisi via JS -->
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL: Galeri Memories -->
+        <div id="modal-memories" class="modal-backdrop hidden">
+            <div class="modal-card">
+                <div class="modal-header">
+                    <h3>📸 Galeri Kenangan</h3>
+                    <button class="close-modal-btn" data-close="modal-memories">✕</button>
+                </div>
+                <div class="modal-body">
+                    <div id="memories-grid" class="memories-grid">
+                        <!-- Diisi via JS -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- POPUP: Memory Unlocked -->
+        <div id="modal-memory-unlock" class="modal-backdrop hidden">
+            <div class="modal-card polaroid-modal">
+                <div class="unlock-badge">📸 Memory Unlocked!</div>
+                <div id="unlock-photo-frame" class="polaroid-frame"></div>
+                <h4 id="unlock-photo-title">Judul Memori</h4>
+                <p id="unlock-photo-msg" class="polaroid-caption"></p>
+                <button class="primary-btn mt-3" data-close="modal-memory-unlock">Simpan ke Galeri ❤️</button>
+            </div>
+        </div>
+
+        <!-- MODAL: Menu Pengaturan -->
+        <div id="modal-menu" class="modal-backdrop hidden">
+            <div class="modal-card small-modal">
+                <div class="modal-header">
+                    <h3>⚙️ Pengaturan Game</h3>
+                    <button class="close-modal-btn" data-close="modal-menu">✕</button>
+                </div>
+                <div class="modal-body">
+                    <div class="setting-row">
+                        <label for="volume-slider">Volume Musik & Efek</label>
+                        <input type="range" id="volume-slider" min="0" max="1" step="0.05" value="0.5">
+                    </div>
+                    <div class="controls-guide">
+                        <strong>Panduan Kontrol:</strong>
+                        <p>• Desktop: <b>WASD / Panah</b> untuk jalan, <b>E / Spasi</b> untuk interaksi.</p>
+                        <p>• Mobile: Gunakan <b>Joystick kiri</b> dan tombol <b>INTERACT</b>.</p>
+                    </div>
+                    <hr class="divider">
+                    <button id="btn-reset-game" class="danger-btn">🔄 Reset Game dari Awal</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- CINEMATIC SCENE: Kartu Ulang Tahun -->
+        <div id="card-cinematic" class="overlay-screen blur-bg hidden">
+            <div class="card-stage">
+                <div id="birthday-card" class="bday-card">
+                    <div class="card-front">
+                        <div class="card-ribbon"></div>
+                        <div class="card-front-content">
+                            <span class="card-emoji">💌</span>
+                            <h2>Special Birthday Card</h2>
+                            <p id="card-recipient-label">Untuk: [NAMA]</p>
+                            <span class="tap-hint">Klik kartu untuk membuka ✨</span>
+                        </div>
+                    </div>
+                    <div class="card-inside">
+                        <div class="card-inside-header">🎉 HAPPY BIRTHDAY! 🎉</div>
+                        <div class="card-recipient" id="card-inside-to">Untuk: [NAMA]</div>
+                        <div class="card-message" id="card-inside-body"></div>
+                        <button id="btn-proceed-gift" class="primary-btn pulse-glow mt-3">🎁 Buka Hadiah Utama</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CINEMATIC SCENE: Gift Box & Ending Surprise -->
+        <div id="gift-ending-screen" class="overlay-screen warm-ending-bg hidden">
+            <canvas id="confettiCanvas"></canvas>
+            
+            <!-- Fase 1: Membuka Kotak Hadiah -->
+            <div id="gift-box-stage" class="center-stage">
+                <h2 class="stage-title">Kamu Menemukan Hadiah Terakhir!</h2>
+                <div id="interactive-gift-box" class="gift-box-container">
+                    <div class="gift-glow"></div>
+                    <div class="gift-lid">
+                        <div class="gift-bow">🎀</div>
+                    </div>
+                    <div class="gift-body">
+                        <div class="gift-stripe"></div>
+                    </div>
+                </div>
+                <p id="gift-instruction" class="mt-3">Klik kotak hadiah untuk membukanya!</p>
+            </div>
+
+            <!-- Fase 2: Final Ending Screen -->
+            <div id="final-ending-stage" class="ending-card hidden">
+                <div class="ending-header">🎉 HAPPY BIRTHDAY 🎉</div>
+                
+                <div id="gift-reveal-box" class="gift-reveal-box">
+                    <div id="gift-media-container"></div>
+                    <h3 id="gift-reveal-title">Hadiah Untukmu</h3>
+                    <p id="gift-reveal-msg"></p>
+                    <a id="gift-reveal-link" href="#" target="_blank" rel="noopener noreferrer" class="gift-link-btn hidden">Buka Kejutan</a>
+                </div>
+
+                <p id="ending-personal-quote" class="ending-quote"></p>
+                <div id="ending-sender" class="ending-sender">❤️ From [NAMA PENGIRIM]</div>
+
+                <div class="ending-actions">
+                    <button id="btn-ending-memories" class="secondary-btn">📸 VIEW MEMORIES</button>
+                    <button id="btn-ending-replay" class="primary-btn">🔄 PLAY AGAIN</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="config.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>
